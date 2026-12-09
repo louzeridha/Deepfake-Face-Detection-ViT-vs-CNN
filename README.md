@@ -10,7 +10,8 @@ pinned: false
 
 # 🛡️ End-to-End Deepfake Face Detection System
 
-[![Live Demo](https://img.shields.io/badge/🚀_Live_Interactive_Demo-Hugging_Face_Spaces-teal?style=for-the-badge)](PUT_YOUR_HUGGINGFACE_SPACE_URL_HERE)
+[![Live Demo](https://img.shields.io/badge/🚀_Live_Interactive_Demo-Streamlit_Cloud-FF4B4B?style=for-the-badge)](https://deepfake-face-detection-vit-vs-cnn.streamlit.app)
+
 
 **Author:** Ridha Louze  
 **Core Stack:** PyTorch, `timm` (DeiT-tiny), OpenCV, Gradio, Docker  
