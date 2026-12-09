@@ -1,20 +1,9 @@
----
-title: Deepfake Face Detection (CNN vs DeiT-tiny)
-emoji: 🛡️
-colorFrom: teal
-colorTo: blue
-sdk: gradio
-app_file: app.py
-pinned: false
----
-
 # 🛡️ End-to-End Deepfake Face Detection System
 
 [![Live Demo](https://img.shields.io/badge/🚀_Live_Interactive_Demo-Streamlit_Cloud-FF4B4B?style=for-the-badge)](https://deepfake-face-detection-vit-vs-cnn.streamlit.app)
 
-
 **Author:** Ridha Louze  
-**Core Stack:** PyTorch, `timm` (DeiT-tiny), OpenCV, Gradio, Docker  
+**Core Stack:** PyTorch, `timm` (DeiT-tiny), OpenCV, Streamlit, Docker  
 **Dataset:** 140k Real and Fake Faces (70k FFHQ Real + 70k StyleGAN Synthetic)
 
 ---
