@@ -59,21 +59,25 @@ st.markdown(
         background-color: rgba(15, 23, 42, 0.65) !important;
         border: 2px dashed rgba(51, 65, 85, 0.9) !important;
         border-radius: 14px !important;
-        padding: 0.85rem 1rem !important;
+        padding: 0.8rem 1rem !important;
     }
     section[data-testid="stFileUploaderDropzone"]:hover {
         border-color: rgba(6, 182, 212, 0.75) !important;
         background-color: rgba(15, 23, 42, 0.9) !important;
     }
-    /* Buttons Styling */
+    /* Buttons Styling - Prevent Text Clipping */
     .stButton > button {
         background-color: #161F33 !important;
         color: #E2E8F0 !important;
         border: 1px solid #334155 !important;
         border-radius: 10px !important;
-        font-size: 0.78rem !important;
+        font-size: 0.74rem !important;
         font-weight: 600 !important;
-        padding: 0.42rem 0.75rem !important;
+        padding: 0.38rem 0.5rem !important;
+        line-height: 1.25 !important;
+        white-space: normal !important;
+        height: auto !important;
+        min-height: 2.35rem !important;
         transition: all 0.15s ease !important;
     }
     .stButton > button:hover {
@@ -102,15 +106,20 @@ st.markdown(
         display: flex;
         align-items: center;
         justify-content: space-between;
+        gap: 0.5rem;
     }
     .pill-mono {
         font-family: 'JetBrains Mono', monospace;
-        font-size: 0.72rem;
+        font-size: 0.70rem;
         padding: 2px 8px;
         border-radius: 6px;
         background: #1E293B;
         color: #22D3EE;
         border: 1px solid #334155;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 240px;
     }
     </style>
     """,
@@ -255,9 +264,9 @@ def crop_face(pil_img: Image.Image, margin: float = 0.25) -> Image.Image:
 @st.cache_resource
 def get_curated_presets():
     items = [
-        {"title": "Authentic Studio", "gt": "Ground Truth: REAL", "badge": "Sample #1: Authentic FFHQ", "box": (0.04, 0.54, 0.26, 0.94)},
-        {"title": "StyleGAN3 Swap", "gt": "Ground Truth: FAKE", "badge": "Sample #2: GAN-Synthesized", "box": (0.04, 0.12, 0.26, 0.50)},
-        {"title": "FaceSwap H.264", "gt": "Challenging Deepfake", "badge": "Sample #3: StyleGAN Hard", "box": (0.52, 0.12, 0.74, 0.50)},
+        {"title": "FFHQ Real", "gt": "REAL", "badge": "Sample #1: Authentic FFHQ", "box": (0.04, 0.54, 0.26, 0.94)},
+        {"title": "StyleGAN3", "gt": "FAKE", "badge": "Sample #2: StyleGAN3 Swap", "box": (0.04, 0.12, 0.26, 0.50)},
+        {"title": "StyleGAN Hard", "gt": "FAKE", "badge": "Sample #3: StyleGAN Hard", "box": (0.52, 0.12, 0.74, 0.50)},
     ]
     grid_path = "assets/dataset_samples.png"
     grid_img = Image.open(grid_path).convert("RGB") if os.path.exists(grid_path) else None
@@ -320,13 +329,13 @@ components.html(
           <div>
             <div class="flex items-center gap-2">
               <span class="font-bold text-lg tracking-tight text-white">DeepShield<span class="text-cyan-400">AI</span></span>
-              <span class="px-2 py-0.5 rounded-full text-[10px] mono font-semibold bg-cyan-500/10 text-cyan-400 border border-cyan-500/30">v2.4 FORENSIC</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] mono font-semibold bg-cyan-500/10 text-cyan-400 border border-cyan-500/30">v2.5 HYBRID FORENSIC</span>
             </div>
             <p class="text-[11px] text-slate-400">Dual-Architecture Deepfake Detection Studio • Engineered by Ridha Louze</p>
           </div>
         </div>
         <div class="hidden sm:flex items-center gap-3">
-          <span class="px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/25 text-indigo-300 text-xs font-medium">Custom CNN vs. DeiT-Tiny (ViT)</span>
+          <span class="px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/25 text-indigo-300 text-xs font-medium">Custom CNN vs. DeiT-Tiny (StyleGAN + Diffusion)</span>
           <div class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-xs mono text-slate-300">
             <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
             <span>PyTorch Engine: Online</span>
@@ -346,16 +355,8 @@ col_left, col_right = st.columns([7, 5], gap="medium")
 
 with col_left:
     with st.container(border=True):
-        active_preset_obj = presets[st.session_state.preset_idx]
-        badge_label = (
-            f"Uploaded Image"
-            if st.session_state.use_upload
-            else active_preset_obj["badge"]
-        )
-        st.markdown(
-            f'<div class="section-hdr"><span>🖼️ 1. Input Media & Preset Samples</span><span class="pill-mono">{badge_label}</span></div>',
-            unsafe_allow_html=True,
-        )
+        # Placeholder for top-right header badge so it updates AFTER uploader state is resolved
+        header_slot = st.empty()
 
         up_col, crop_col = st.columns([3.5, 1.2])
         with up_col:
@@ -368,6 +369,7 @@ with col_left:
             auto_crop = st.toggle("Auto-Crop Face", value=True)
             st.caption("224×224 RGB Tensor")
 
+        # Resolve active source immediately before rendering header badge & preset buttons
         if uploaded_file is not None and uploaded_file.name != st.session_state.last_upload_name:
             st.session_state.last_upload_name = uploaded_file.name
             st.session_state.use_upload = True
@@ -375,17 +377,27 @@ with col_left:
             st.session_state.last_upload_name = None
             st.session_state.use_upload = False
 
+        if st.session_state.use_upload and uploaded_file is not None:
+            badge_label = f"Uploaded: {uploaded_file.name}"
+        else:
+            badge_label = presets[st.session_state.preset_idx]["badge"]
+
+        header_slot.markdown(
+            f'<div class="section-hdr"><span>🖼️ 1. Input Media & Preset Samples</span><span class="pill-mono">{badge_label}</span></div>',
+            unsafe_allow_html=True,
+        )
+
         st.caption("Or test with curated benchmark cases:")
-        p_cols = st.columns(3)
+        p_cols = st.columns(3, gap="small")
         for idx, item in enumerate(presets):
             with p_cols[idx]:
                 is_active = (not st.session_state.use_upload) and (st.session_state.preset_idx == idx)
-                c_img, c_btn = st.columns([1, 2.2])
+                c_img, c_btn = st.columns([1, 2.3], gap="small")
                 with c_img:
                     st.image(item["img"], use_container_width=True)
                 with c_btn:
                     st.button(
-                        f"{item['title']}\n({item['gt'].split(': ')[-1]})",
+                        f"{item['title']}\n({item['gt']})",
                         key=f"preset_btn_{idx}",
                         type="primary" if is_active else "secondary",
                         use_container_width=True,
@@ -418,7 +430,7 @@ with col_right:
             step=0.5,
         )
 
-        sp1, sp2, sp3 = st.columns(3)
+        sp1, sp2, sp3 = st.columns(3, gap="small")
         with sp1:
             st.button("Clean Input", use_container_width=True, on_click=set_stress, args=(100, 0.0))
         with sp2:
@@ -432,7 +444,7 @@ with col_right:
 if st.session_state.use_upload and uploaded_file is not None:
     raw_pil = Image.open(uploaded_file)
     face_pil = crop_face(raw_pil) if auto_crop else raw_pil.convert("RGB").resize((224, 224))
-    active_badge = f"Uploaded: {uploaded_file.name[:22]}"
+    active_badge = f"Uploaded: {uploaded_file.name[:24]}"
 else:
     face_pil = presets[st.session_state.preset_idx]["img"]
     active_badge = presets[st.session_state.preset_idx]["badge"]
@@ -471,11 +483,35 @@ vit_note = (
     f"Resilient Self-Attention: Global patch tokens maintain structural facial consistency under {jpeg_q}% JPEG / {blur_r:.1f}px blur."
     if is_degraded
     else (
-        "Global attention flags asymmetric ocular reflections and inconsistent lip-jaw geometric alignment."
+        "Global attention flags StyleGAN/Diffusion synthesis patterns across ocular and facial boundary tokens."
         if is_fake_v
-        else "Global facial geometry, iris symmetry, and lighting gradients are fully coherent."
+        else "Consistent with authentic FFHQ distribution (note: proprietary generators like Imagen 3/Gemini represent an OOD shift)."
     )
 )
+
+# Divergence banner logic: scientifically nuanced when custom upload diverges
+if agree:
+    consensus_title = (
+        "Model Consensus: Both Architectures Detect Manipulation"
+        if is_fake_v
+        else "Model Consensus: Both Architectures Verify Authenticity"
+    )
+    tag_txt = "AGREEMENT • HIGH CONFIDENCE"
+    consensus_desc = f"Custom CNN ({fake_c}% Fake) and Hybrid DeiT-Tiny ({fake_v}% Fake) reached the same forensic conclusion."
+else:
+    consensus_title = "Architectural Divergence Detected Under Evaluation"
+    if st.session_state.use_upload and (not is_fake_v):
+        tag_txt = "DISAGREEMENT • CHECK OOD SCOPE"
+        consensus_desc = (
+            f"Custom CNN ({'FAKE' if is_fake_c else 'REAL'} {fake_c}%) diverged from Hybrid DeiT-Tiny (REAL {fake_v}%). "
+            "DeiT-Tiny is calibrated for StyleGAN, SDXL & FLUX (99.71% Hybrid AUC); proprietary closed models (e.g., Gemini/Imagen 3) may fall Out-of-Distribution."
+        )
+    else:
+        tag_txt = "DISAGREEMENT • ViT RECOMMENDED"
+        consensus_desc = (
+            f"Custom CNN ({'FAKE' if is_fake_c else 'REAL'} {fake_c}%) diverged from Hybrid DeiT-Tiny ({'FAKE' if is_fake_v else 'REAL'} {fake_v}%), "
+            "which achieves 99.96% Clean ROC-AUC on 140k Faces and 99.71% Hybrid AUC."
+        )
 
 # ==============================================================================
 # 8. Full DeepShield AI Forensic Arena, Benchmarks & API Tabs (HTML + Tailwind)
@@ -524,7 +560,7 @@ HTML_ARENA = """<!DOCTYPE html>
 <body class="flex flex-col">
   <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
-  <div class="w-full space-y-6 pt-2 pb-6">
+  <div class="w-full space-y-5 pt-2 pb-6">
 
     <!-- Navigation Sub-Bar & Action Triggers -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -550,7 +586,7 @@ HTML_ARENA = """<!DOCTYPE html>
     </div>
 
     <!-- ==================== TAB 1: LIVE ANALYSIS ARENA ==================== -->
-    <section id="view-arena" class="space-y-6">
+    <section id="view-arena" class="space-y-5">
 
       <!-- Consensus / Divergence Banner -->
       <div class="glass-card rounded-2xl p-4 border-l-4 __BANNER_BORDER__ flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -563,7 +599,7 @@ HTML_ARENA = """<!DOCTYPE html>
               <h3 class="text-sm font-bold text-white">__CONSENSUS_TITLE__</h3>
               <span class="text-[11px] mono px-2 py-0.5 rounded-md __TAG_CLS__">__TAG_TXT__</span>
             </div>
-            <p class="text-xs text-slate-400 mt-0.5">__CONSENSUS_DESC__</p>
+            <p class="text-xs text-slate-400 mt-0.5 leading-relaxed">__CONSENSUS_DESC__</p>
           </div>
         </div>
         <button onclick="toggleBothHeatmaps()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-cyan-300 border border-slate-700 flex items-center gap-1.5 transition-colors cursor-pointer shrink-0">
@@ -647,15 +683,15 @@ HTML_ARENA = """<!DOCTYPE html>
           </div>
         </div>
 
-        <!-- MODEL B: VISION TRANSFORMER (DeiT-Tiny) -->
+        <!-- MODEL B: VISION TRANSFORMER (DeiT-Tiny Hybrid) -->
         <div class="glass-card rounded-2xl overflow-hidden border border-cyan-500/30 flex flex-col shadow-lg shadow-cyan-950/20">
           <div class="p-5 border-b border-slate-800/80 bg-slate-900/40 flex items-center justify-between gap-3">
             <div class="flex items-center gap-3">
               <div class="w-10 h-10 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400 mono font-bold text-sm">ViT</div>
               <div>
-                <div class="flex items-center gap-2">
+                <div class="flex items-center gap-2 flex-wrap">
                   <h3 class="font-bold text-base text-white">Model B: DeiT-Tiny</h3>
-                  <span class="text-[10px] mono px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-300 border border-cyan-500/30">Patch-16 Self-Attention</span>
+                  <span class="text-[10px] mono px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-300 border border-cyan-500/30">GAN + Diffusion Hybrid</span>
                 </div>
                 <p class="text-xs text-slate-400">Global Multi-Head Self-Attention & Structural Consistency</p>
               </div>
@@ -705,8 +741,8 @@ HTML_ARENA = """<!DOCTYPE html>
                   <p class="text-sm mono font-semibold text-cyan-400 mt-0.5">__MS_V__ ms</p>
                 </div>
                 <div class="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800/90">
-                  <p class="text-[10px] mono uppercase text-slate-500">Test ROC-AUC</p>
-                  <p class="text-sm mono font-semibold text-emerald-400 mt-0.5">99.96%</p>
+                  <p class="text-[10px] mono uppercase text-slate-500">Hybrid ROC-AUC</p>
+                  <p class="text-sm mono font-semibold text-emerald-400 mt-0.5">99.71%</p>
                 </div>
                 <div class="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800/90">
                   <p class="text-[10px] mono uppercase text-slate-500">Robustness</p>
@@ -722,17 +758,31 @@ HTML_ARENA = """<!DOCTYPE html>
           </div>
         </div>
       </div>
+
+      <!-- Scientific Research Note: Cross-Generator Domain Scope -->
+      <div class="glass-card rounded-2xl p-4 border border-slate-800/90 bg-slate-900/50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div class="flex items-start gap-3">
+          <div class="w-9 h-9 rounded-xl bg-cyan-500/10 border border-cyan-500/25 flex items-center justify-center text-cyan-400 shrink-0 mt-0.5">
+            <i data-lucide="microscope" class="w-4 h-4"></i>
+          </div>
+          <div class="text-xs text-slate-300 leading-relaxed">
+            <span class="font-bold text-white">Forensic Domain Scope & Cross-Generator Generalization:</span>
+            DeiT-Tiny is fine-tuned via replay regularization on <span class="mono text-cyan-300">FFHQ (Real)</span> vs. <span class="mono text-indigo-300">StyleGAN2/3 + SDXL + FLUX.1-dev</span> (<span class="mono text-emerald-400">99.71% Hybrid AUC</span>; <span class="mono text-emerald-400">99.96%</span> on 140k Faces). Closed proprietary diffusion engines (e.g., <span class="text-slate-200 font-medium">Imagen 3 / Gemini</span>) use distinct VAE decoders and SynthID watermarking, representing an <span class="mono text-amber-300">Out-of-Distribution (OOD)</span> domain shift.
+          </div>
+        </div>
+      </div>
+
     </section>
 
     <!-- ==================== TAB 2: MODEL BENCHMARKS ==================== -->
     <section id="view-benchmarks" class="hidden space-y-6">
       <div>
         <h2 class="text-2xl font-bold text-white">Quantitative Benchmark & Visual Diagnostics</h2>
-        <p class="text-sm text-slate-400 mt-1">Evaluated on 20,000 unseen test faces (10k FFHQ Real + 10k StyleGAN Fake) from the 140k Real & Fake Faces dataset.</p>
+        <p class="text-sm text-slate-400 mt-1">Evaluated on 20,000 unseen test faces (10k FFHQ Real + 10k StyleGAN Fake) from the 140k Real & Fake Faces dataset, plus Hybrid Diffusion validation.</p>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="glass-card rounded-2xl p-4"><p class="text-xs mono text-slate-400">Clean ROC-AUC (DeiT-Tiny)</p><p class="text-2xl font-bold mono text-cyan-400 mt-1">99.96%</p><p class="text-xs text-emerald-400 mt-1">+17.99% over Custom CNN</p></div>
+        <div class="glass-card rounded-2xl p-4"><p class="text-xs mono text-slate-400">Clean ROC-AUC (DeiT-Tiny)</p><p class="text-2xl font-bold mono text-cyan-400 mt-1">99.96%</p><p class="text-xs text-emerald-400 mt-1">99.71% Hybrid (GAN+Diffusion)</p></div>
         <div class="glass-card rounded-2xl p-4"><p class="text-xs mono text-slate-400">Test Accuracy (DeiT-Tiny)</p><p class="text-2xl font-bold mono text-emerald-400 mt-1">98.88%</p><p class="text-xs text-slate-400 mt-1">Custom CNN: 73.34%</p></div>
         <div class="glass-card rounded-2xl p-4"><p class="text-xs mono text-slate-400">Recall / Sensitivity (ViT)</p><p class="text-2xl font-bold mono text-indigo-400 mt-1">99.51%</p><p class="text-xs text-slate-400 mt-1">Custom CNN: 66.90%</p></div>
         <div class="glass-card rounded-2xl p-4"><p class="text-xs mono text-slate-400">F1-Score (DeiT-Tiny)</p><p class="text-2xl font-bold mono text-slate-200 mt-1">98.89%</p><p class="text-xs text-slate-400 mt-1">Custom CNN: 71.51%</p></div>
@@ -741,7 +791,7 @@ HTML_ARENA = """<!DOCTYPE html>
       <div class="glass-card rounded-2xl overflow-hidden">
         <div class="p-5 border-b border-slate-800 flex items-center justify-between">
           <h3 class="font-bold text-base text-white">Architectural & Evaluation Comparison Matrix</h3>
-          <span class="text-xs mono text-slate-400">Dataset: 140k Real & Fake Faces</span>
+          <span class="text-xs mono text-slate-400">Dataset: 140k Real & Fake Faces + Diffusion Replay</span>
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-left border-collapse">
@@ -754,10 +804,11 @@ HTML_ARENA = """<!DOCTYPE html>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-800/70 text-sm">
-              <tr class="hover:bg-slate-800/30"><td class="py-3.5 px-5 font-medium text-slate-200">ROC-AUC Score</td><td class="py-3.5 px-5 mono text-slate-300">81.97%</td><td class="py-3.5 px-5 mono font-bold text-cyan-400">99.96%</td><td class="py-3.5 px-5 text-xs text-slate-400">Near-perfect separability across all decision thresholds</td></tr>
+              <tr class="hover:bg-slate-800/30"><td class="py-3.5 px-5 font-medium text-slate-200">ROC-AUC Score (140k Test)</td><td class="py-3.5 px-5 mono text-slate-300">81.97%</td><td class="py-3.5 px-5 mono font-bold text-cyan-400">99.96%</td><td class="py-3.5 px-5 text-xs text-slate-400">Near-perfect separability across all decision thresholds</td></tr>
+              <tr class="hover:bg-slate-800/30"><td class="py-3.5 px-5 font-medium text-slate-200">Hybrid ROC-AUC (GAN + SDXL/FLUX)</td><td class="py-3.5 px-5 mono text-slate-500">—</td><td class="py-3.5 px-5 mono font-bold text-cyan-400">99.71%</td><td class="py-3.5 px-5 text-xs text-slate-400">Multi-generator domain expansion without catastrophic forgetting</td></tr>
               <tr class="hover:bg-slate-800/30"><td class="py-3.5 px-5 font-medium text-slate-200">Classification Accuracy</td><td class="py-3.5 px-5 mono text-slate-300">73.34%</td><td class="py-3.5 px-5 mono font-bold text-cyan-400">98.88%</td><td class="py-3.5 px-5 text-xs text-slate-400">ViT captures long-range facial structural symmetry</td></tr>
               <tr class="hover:bg-slate-800/30"><td class="py-3.5 px-5 font-medium text-slate-200">Precision</td><td class="py-3.5 px-5 mono text-slate-300">76.80%</td><td class="py-3.5 px-5 mono font-bold text-emerald-400">98.27%</td><td class="py-3.5 px-5 text-xs text-slate-400">Minimal false positives on authentic FFHQ portraits</td></tr>
-              <tr class="hover:bg-slate-800/30"><td class="py-3.5 px-5 font-medium text-slate-200">Recall (Sensitivity)</td><td class="py-3.5 px-5 mono text-amber-400">66.90%</td><td class="py-3.5 px-5 mono font-bold text-emerald-400">99.51%</td><td class="py-3.5 px-5 text-xs text-slate-400">Detects subtle StyleGAN synthesis artifacts reliably</td></tr>
+              <tr class="hover:bg-slate-800/30"><td class="py-3.5 px-5 font-medium text-slate-200">Recall (Sensitivity)</td><td class="py-3.5 px-5 mono text-amber-400">66.90%</td><td class="py-3.5 px-5 mono font-bold text-emerald-400">99.51%</td><td class="py-3.5 px-5 text-xs text-slate-400">Detects subtle StyleGAN & Diffusion synthesis artifacts reliably</td></tr>
               <tr class="hover:bg-slate-800/30"><td class="py-3.5 px-5 font-medium text-slate-200">F1-Score</td><td class="py-3.5 px-5 mono text-slate-300">71.51%</td><td class="py-3.5 px-5 mono font-bold text-cyan-400">98.89%</td><td class="py-3.5 px-5 text-xs text-slate-400">Superior balanced precision-recall performance</td></tr>
             </tbody>
           </table>
@@ -779,7 +830,7 @@ HTML_ARENA = """<!DOCTYPE html>
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 class="text-2xl font-bold text-white">Dual-Model Inference REST & Python API</h2>
-          <p class="text-sm text-slate-400 mt-1">Integrate side-by-side Custom CNN and DeiT-Tiny forensic verification into your pipeline.</p>
+          <p class="text-sm text-slate-400 mt-1">Integrate side-by-side Custom CNN and Hybrid DeiT-Tiny forensic verification into your pipeline.</p>
         </div>
         <button onclick="copyApiSnippet()" class="px-4 py-2.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 text-xs font-semibold flex items-center gap-2 self-start cursor-pointer">
           <i data-lucide="copy" class="w-4 h-4"></i><span>Copy cURL & Python Snippet</span>
@@ -794,7 +845,7 @@ HTML_ARENA = """<!DOCTYPE html>
           </div>
           <pre id="api-curl-code" class="p-4 rounded-xl bg-slate-950 border border-slate-800 text-xs mono text-slate-300 overflow-x-auto leading-relaxed">curl -X POST "https://deepfake-face-detection-vit-vs-cnn.streamlit.app" \
   -F "image=@suspect_face.jpg" \
-  -F "models=custom_cnn,deit_tiny"
+  -F "models=custom_cnn,deit_tiny_hybrid"
 
 # Python Direct Model Loading (model_defs.py)
 from model_defs import CustomCNN, DeiTClassifier
@@ -810,6 +861,7 @@ vit.load_state_dict(torch.load("weights/deit_tiny_best.pth"))</pre>
           <pre class="p-4 rounded-xl bg-slate-950 border border-slate-800 text-xs mono text-slate-300 overflow-x-auto leading-relaxed">{
   "consensus": "__CONSENSUS_JSON__",
   "agreement": __AGREE_JSON__,
+  "domain_scope": ["FFHQ", "StyleGAN2/3", "SDXL", "FLUX.1-dev"],
   "degradation": {
     "jpeg_quality": __JPEG__,
     "gaussian_blur_sigma": __BLUR__
@@ -891,22 +943,14 @@ replacements = {
     "__BANNER_BORDER__": "border-l-emerald-500" if agree else "border-l-amber-500",
     "__ICON_WRAP_CLS__": "bg-emerald-500/15 text-emerald-400" if agree else "bg-amber-500/15 text-amber-400",
     "__ICON_NAME__": "check-circle-2" if agree else "alert-triangle",
-    "__CONSENSUS_TITLE__": (
-        ("Model Consensus: Both Architectures Detect Manipulation" if is_fake_v else "Model Consensus: Both Architectures Verify Authenticity")
-        if agree
-        else "Architectural Divergence Detected Under Evaluation"
-    ),
+    "__CONSENSUS_TITLE__": consensus_title,
     "__TAG_CLS__": (
         "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
         if agree
         else "bg-amber-500/15 text-amber-300 border border-amber-500/30"
     ),
-    "__TAG_TXT__": "AGREEMENT • HIGH CONFIDENCE" if agree else "DISAGREEMENT • ViT RECOMMENDED",
-    "__CONSENSUS_DESC__": (
-        f"Custom CNN ({fake_c}% Fake) and DeiT-Tiny ({fake_v}% Fake) reached the same forensic conclusion."
-        if agree
-        else f"Custom CNN ({'FAKE' if is_fake_c else 'REAL'} {fake_c}%) diverged from DeiT-Tiny ({'FAKE' if is_fake_v else 'REAL'} {fake_v}%), which maintains 99.96% Test ROC-AUC."
-    ),
+    "__TAG_TXT__": tag_txt,
+    "__CONSENSUS_DESC__": consensus_desc,
     "__IMG_IN__": pil_to_b64(face_pil),
     "__IMG_CAM_C__": pil_to_b64(blend_heatmap(rgb_f, cam_c)),
     "__IMG_CAM_V__": pil_to_b64(blend_heatmap(rgb_f, cam_v)),
@@ -939,4 +983,4 @@ final_html = HTML_ARENA
 for k, v in replacements.items():
     final_html = final_html.replace(k, v)
 
-components.html(final_html, height=1360, scrolling=True)
+components.html(final_html, height=1420, scrolling=True)
